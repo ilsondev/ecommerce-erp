@@ -57,6 +57,7 @@ class TenantController extends Controller
                 'slug' => $tenant->slug,
                 'isPersonal' => $tenant->is_personal,
             ],
+            'pricingSettings' => $tenant->pricingSettings(),
             'members' => $tenant->members()->get()->map(function (User $member) {
                 /** @var Membership $membership */
                 $membership = $member->getRelation('pivot');
@@ -95,7 +96,7 @@ class TenantController extends Controller
         $tenant = DB::transaction(function () use ($request, $tenant) {
             $tenant = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
 
-            $tenant->update(['name' => $request->validated('name')]);
+            $tenant->update($request->validated());
 
             return $tenant;
         });

@@ -19,6 +19,9 @@ class ProductFactory extends Factory
             'description' => fake()->paragraph(),
             'brand' => fake()->company(),
             'price' => fake()->randomFloat(2, 1, 10000),
+            'cost_price' => null,
+            'shipping_cost' => null,
+            'packaging_cost' => null,
         ];
     }
 

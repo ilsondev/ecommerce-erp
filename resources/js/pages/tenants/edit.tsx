@@ -33,10 +33,12 @@ import type {
     TenantInvitation,
     TenantMember,
     TenantPermissions,
+    TenantPricingSettings,
 } from '@/types';
 
 type Props = {
     tenant: Tenant;
+    pricingSettings: TenantPricingSettings;
     members: TenantMember[];
     invitations: TenantInvitation[];
     permissions: TenantPermissions;
@@ -45,6 +47,7 @@ type Props = {
 
 export default function TenantEdit({
     tenant,
+    pricingSettings,
     members,
     invitations,
     permissions,
@@ -97,19 +100,19 @@ export default function TenantEdit({
             <div className="flex flex-col space-y-10">
                 <div className="space-y-6">
                     {permissions.canUpdateTenant ? (
-                        <>
-                            <Heading
-                                variant="small"
-                                title="Tenant settings"
-                                description="Update your tenant name and settings"
-                            />
+                        <Form
+                            {...update.form(tenant.slug)}
+                            className="space-y-10"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div className="space-y-6">
+                                        <Heading
+                                            variant="small"
+                                            title="Tenant settings"
+                                            description="Update your tenant name and settings"
+                                        />
 
-                            <Form
-                                {...update.form(tenant.slug)}
-                                className="space-y-6"
-                            >
-                                {({ errors, processing }) => (
-                                    <>
                                         <div className="grid gap-2">
                                             <Label htmlFor="name">
                                                 Tenant name
@@ -123,20 +126,248 @@ export default function TenantEdit({
                                             />
                                             <InputError message={errors.name} />
                                         </div>
+                                    </div>
 
-                                        <div className="flex items-center gap-4">
-                                            <Button
-                                                type="submit"
-                                                data-test="tenant-save-button"
-                                                disabled={processing}
-                                            >
-                                                Save
-                                            </Button>
+                                    <div className="space-y-6 border-t pt-8">
+                                        <Heading
+                                            variant="small"
+                                            title="Precificação e Marketplaces (Mercado Livre)"
+                                            description="Parâmetros fiscais, taxas, frete e margem padrão usados na calculadora de precificação de produtos."
+                                        />
+
+                                        <div className="grid gap-5 sm:grid-cols-2">
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="tax_rate">
+                                                    Alíquota de Imposto sobre
+                                                    Venda (%)
+                                                </Label>
+                                                <Input
+                                                    id="tax_rate"
+                                                    name="tax_rate"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99.99"
+                                                    defaultValue={
+                                                        pricingSettings.tax_rate
+                                                    }
+                                                    required
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Ex.: 4,00% para Simples
+                                                    Nacional ou 0% para MEI.
+                                                </p>
+                                                <InputError
+                                                    message={errors.tax_rate}
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="default_target_margin">
+                                                    Margem de lucro líquido
+                                                    desejada padrão (%)
+                                                </Label>
+                                                <Input
+                                                    id="default_target_margin"
+                                                    name="default_target_margin"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99.99"
+                                                    defaultValue={
+                                                        pricingSettings.default_target_margin
+                                                    }
+                                                    required
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Margem líquida inicial na
+                                                    simulação do produto
+                                                    (padrão: 15,00%).
+                                                </p>
+                                                <InputError
+                                                    message={
+                                                        errors.default_target_margin
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="ml_classic_fee_rate">
+                                                    Comissão ML - Anúncio
+                                                    Clássico (%)
+                                                </Label>
+                                                <Input
+                                                    id="ml_classic_fee_rate"
+                                                    name="ml_classic_fee_rate"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99.99"
+                                                    defaultValue={
+                                                        pricingSettings.ml_classic_fee_rate
+                                                    }
+                                                    required
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.ml_classic_fee_rate
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="ml_premium_fee_rate">
+                                                    Comissão ML - Anúncio
+                                                    Premium (%)
+                                                </Label>
+                                                <Input
+                                                    id="ml_premium_fee_rate"
+                                                    name="ml_premium_fee_rate"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99.99"
+                                                    defaultValue={
+                                                        pricingSettings.ml_premium_fee_rate
+                                                    }
+                                                    required
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.ml_premium_fee_rate
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="ml_free_shipping_threshold">
+                                                    Corte para Frete Grátis
+                                                    obrigatório (R$)
+                                                </Label>
+                                                <Input
+                                                    id="ml_free_shipping_threshold"
+                                                    name="ml_free_shipping_threshold"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99999999.99"
+                                                    defaultValue={
+                                                        pricingSettings.ml_free_shipping_threshold
+                                                    }
+                                                    required
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Barreira do Mercado Envios
+                                                    (padrão: R$ 79,00).
+                                                </p>
+                                                <InputError
+                                                    message={
+                                                        errors.ml_free_shipping_threshold
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="ml_fixed_fee_below_threshold">
+                                                    Taxa fixa por unidade abaixo
+                                                    do corte (R$)
+                                                </Label>
+                                                <Input
+                                                    id="ml_fixed_fee_below_threshold"
+                                                    name="ml_fixed_fee_below_threshold"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99999999.99"
+                                                    defaultValue={
+                                                        pricingSettings.ml_fixed_fee_below_threshold
+                                                    }
+                                                    required
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Aplicada quando o preço de
+                                                    venda é menor que o valor de
+                                                    corte (padrão: R$ 6,50).
+                                                </p>
+                                                <InputError
+                                                    message={
+                                                        errors.ml_fixed_fee_below_threshold
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="ml_free_shipping_cost">
+                                                    Custo médio de Frete Grátis
+                                                    acima/igual ao corte (R$)
+                                                </Label>
+                                                <Input
+                                                    id="ml_free_shipping_cost"
+                                                    name="ml_free_shipping_cost"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99999999.99"
+                                                    defaultValue={
+                                                        pricingSettings.ml_free_shipping_cost
+                                                    }
+                                                    required
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Aplicado a partir do corte;
+                                                    pode ser sobrescrito por
+                                                    produto (padrão: R$ 21,00).
+                                                </p>
+                                                <InputError
+                                                    message={
+                                                        errors.ml_free_shipping_cost
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="default_packaging_cost">
+                                                    Custo padrão de
+                                                    embalagem/insumos por pedido
+                                                    (R$)
+                                                </Label>
+                                                <Input
+                                                    id="default_packaging_cost"
+                                                    name="default_packaging_cost"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    max="99999999.99"
+                                                    defaultValue={
+                                                        pricingSettings.default_packaging_cost
+                                                    }
+                                                    required
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Caixas, fitas, etiquetas
+                                                    (padrão: R$ 1,50).
+                                                </p>
+                                                <InputError
+                                                    message={
+                                                        errors.default_packaging_cost
+                                                    }
+                                                />
+                                            </div>
                                         </div>
-                                    </>
-                                )}
-                            </Form>
-                        </>
+                                    </div>
+
+                                    <div className="flex items-center gap-4">
+                                        <Button
+                                            type="submit"
+                                            data-test="tenant-save-button"
+                                            disabled={processing}
+                                        >
+                                            Save
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
                     ) : (
                         <>
                             <Heading variant="small" title={tenant.name} />

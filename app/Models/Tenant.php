@@ -19,6 +19,14 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $slug
  * @property bool $is_personal
+ * @property string $tax_rate
+ * @property string $ml_classic_fee_rate
+ * @property string $ml_premium_fee_rate
+ * @property string $ml_free_shipping_threshold
+ * @property string $ml_fixed_fee_below_threshold
+ * @property string $ml_free_shipping_cost
+ * @property string $default_packaging_cost
+ * @property string $default_target_margin
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -26,11 +34,39 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Membership> $memberships
  * @property-read Collection<int, User> $members
  */
-#[Fillable(['name', 'slug', 'is_personal'])]
+#[Fillable([
+    'name',
+    'slug',
+    'is_personal',
+    'tax_rate',
+    'ml_classic_fee_rate',
+    'ml_premium_fee_rate',
+    'ml_free_shipping_threshold',
+    'ml_fixed_fee_below_threshold',
+    'ml_free_shipping_cost',
+    'default_packaging_cost',
+    'default_target_margin',
+])]
 class Tenant extends Model
 {
     /** @use HasFactory<TenantFactory> */
     use GeneratesUniqueTenantSlugs, HasFactory, SoftDeletes;
+
+    /**
+     * The model's default values for attributes.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'tax_rate' => '4.00',
+        'ml_classic_fee_rate' => '12.00',
+        'ml_premium_fee_rate' => '17.00',
+        'ml_free_shipping_threshold' => '79.00',
+        'ml_fixed_fee_below_threshold' => '6.50',
+        'ml_free_shipping_cost' => '21.00',
+        'default_packaging_cost' => '1.50',
+        'default_target_margin' => '15.00',
+    ];
 
     /**
      * Bootstrap the model and its traits.
@@ -95,10 +131,44 @@ class Tenant extends Model
         return $this->hasMany(TenantInvitation::class);
     }
 
+    /** @return HasMany<MarketplaceConnection, $this> */
+    public function connections(): HasMany
+    {
+        return $this->hasMany(MarketplaceConnection::class);
+    }
+
     /** @return HasMany<Product, $this> */
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    /**
+     * Get the pricing settings for this tenant.
+     *
+     * @return array{
+     *     tax_rate: string,
+     *     ml_classic_fee_rate: string,
+     *     ml_premium_fee_rate: string,
+     *     ml_free_shipping_threshold: string,
+     *     ml_fixed_fee_below_threshold: string,
+     *     ml_free_shipping_cost: string,
+     *     default_packaging_cost: string,
+     *     default_target_margin: string
+     * }
+     */
+    public function pricingSettings(): array
+    {
+        return [
+            'tax_rate' => $this->tax_rate ?? '4.00',
+            'ml_classic_fee_rate' => $this->ml_classic_fee_rate ?? '12.00',
+            'ml_premium_fee_rate' => $this->ml_premium_fee_rate ?? '17.00',
+            'ml_free_shipping_threshold' => $this->ml_free_shipping_threshold ?? '79.00',
+            'ml_fixed_fee_below_threshold' => $this->ml_fixed_fee_below_threshold ?? '6.50',
+            'ml_free_shipping_cost' => $this->ml_free_shipping_cost ?? '21.00',
+            'default_packaging_cost' => $this->default_packaging_cost ?? '1.50',
+            'default_target_margin' => $this->default_target_margin ?? '15.00',
+        ];
     }
 
     /**
@@ -110,6 +180,14 @@ class Tenant extends Model
     {
         return [
             'is_personal' => 'boolean',
+            'tax_rate' => 'decimal:2',
+            'ml_classic_fee_rate' => 'decimal:2',
+            'ml_premium_fee_rate' => 'decimal:2',
+            'ml_free_shipping_threshold' => 'decimal:2',
+            'ml_fixed_fee_below_threshold' => 'decimal:2',
+            'ml_free_shipping_cost' => 'decimal:2',
+            'default_packaging_cost' => 'decimal:2',
+            'default_target_margin' => 'decimal:2',
         ];
     }
 

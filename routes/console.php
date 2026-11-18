@@ -17,3 +17,5 @@ Schedule::command('queue:work database --queue=marketplaces,images,default --sto
 Schedule::command('products:prune-images')->hourly()->withoutOverlapping(5);
 Schedule::command('queue:prune-failed --hours=168')->daily();
 Schedule::command('queue:prune-batches --hours=48')->daily();
+
+Schedule::command('marketplaces:sync-taxonomy --refresh')->weekly()->withoutOverlapping(10)->when(fn () => filled(config('marketplaces.reference_connection_id')));

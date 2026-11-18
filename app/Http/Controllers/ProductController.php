@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Products\SaveProduct;
 use App\Http\Requests\SaveProductRequest;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\StockMovement;
 use App\Models\Tenant;
+use App\Services\CatalogDomains;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,7 +29,7 @@ class ProductController extends Controller
             'products' => $currentTenant->products()
                 ->when($archived, fn ($query) => $query->onlyTrashed())
                 ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                    ->where('name', 'like', '%'.$search.'%')->orWhere('sku', 'like', '%'.$search.'%')))
+                    ->where('name', 'like', '%'.$search.'%')->orWhere('sku', 'like', '%'.$search.'%')->orWhereHas('variants', fn ($query) => $query->where('sku', 'like', '%'.$search.'%'))))
                 ->orderByDesc('id')
                 ->paginate(20, ['id', 'sku', 'name', 'brand', 'price', 'stock_quantity', 'deleted_at'])
                 ->withQueryString(),
@@ -36,39 +38,63 @@ class ProductController extends Controller
         ]);
     }
 
-    public function create(Tenant $currentTenant): Response
+    public function create(Tenant $currentTenant, CatalogDomains $domains): Response
     {
         Gate::authorize('create', [Product::class, $currentTenant]);
 
-        return Inertia::render('products/create');
+        return Inertia::render('products/create', [
+            'categories' => $domains->categories(),
+            'pricingSettings' => $currentTenant->pricingSettings(),
+        ]);
     }
 
-    public function store(SaveProductRequest $request, Tenant $currentTenant): RedirectResponse
+    public function store(SaveProductRequest $request, Tenant $currentTenant, SaveProduct $saveProduct): RedirectResponse
     {
-        $product = $currentTenant->products()->create($request->validated());
+        $product = $saveProduct->handle($currentTenant, $request->productAttributes());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Produto cadastrado.']);
 
         return to_route('products.edit', [$currentTenant, $product]);
     }
 
-    public function edit(Request $request, Tenant $currentTenant, Product $product): Response
+    public function edit(Request $request, Tenant $currentTenant, Product $product, CatalogDomains $domains): Response
     {
         Gate::authorize('viewAny', [Product::class, $currentTenant]);
-        $product->load('images');
+        $product->load(['images', 'variants']);
 
         return Inertia::render('products/edit', [
-            'product' => $product->only(['id', 'sku', 'name', 'description', 'barcode', 'brand', 'price', 'stock_quantity']),
+            'product' => $product->only([
+                'id',
+                'sku',
+                'name',
+                'description',
+                'barcode',
+                'brand',
+                'price',
+                'cost_price',
+                'shipping_cost',
+                'packaging_cost',
+                'stock_quantity',
+                'barcode_is_internal',
+                'catalog_category_id',
+            ]),
+            'pricingSettings' => $currentTenant->pricingSettings(),
+            'categories' => $domains->categories(selectedId: $product->catalog_category_id),
+            'colors' => $domains->values('color', $product->catalog_category_id)->get(['id', 'name']),
+            'sizes' => $domains->values('size', $product->catalog_category_id)->get(['id', 'name']),
+            'variants' => $product->variants->map(fn ($variant) => $variant->only(['id', 'sku', 'color', 'size', 'barcode', 'barcode_is_internal', 'price', 'stock_quantity', 'is_active', 'color_value_id', 'size_value_id'])),
             'images' => $product->images->map(fn (ProductImage $image) => [
                 'id' => $image->id,
                 'name' => $image->original_name,
                 'status' => $image->status,
                 'error' => $image->error,
-                'url' => $image->status === 'ready' ? Storage::disk('r2')->temporaryUrl($image->path, now()->addMinutes(20)) : null,
+                'url' => $this->productImageUrl($image),
             ]),
-            'movements' => $product->stockMovements()->with('user:id,name')->orderByDesc('id')->limit(50)->get()
+            'movements' => $product->stockMovements()->with(['user:id,name', 'variant:id,sku,color,size'])->orderByDesc('id')->limit(50)->get()
                 ->map(fn (StockMovement $movement) => [
                     'id' => $movement->id,
+                    'variant' => $movement->variant ? trim(implode(' / ', array_filter([$movement->variant->color, $movement->variant->size]))).' ('.$movement->variant->sku.')' : null,
+                    'variant_balance_after' => $movement->variant_balance_after,
                     'quantity' => $movement->quantity,
                     'balance_after' => $movement->balance_after,
                     'reason' => $movement->reason,
@@ -81,9 +107,9 @@ class ProductController extends Controller
         ]);
     }
 
-    public function update(SaveProductRequest $request, Tenant $currentTenant, Product $product): RedirectResponse
+    public function update(SaveProductRequest $request, Tenant $currentTenant, Product $product, SaveProduct $saveProduct): RedirectResponse
     {
-        $product->update($request->validated());
+        $saveProduct->handle($currentTenant, $request->productAttributes(), $product);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Produto atualizado.']);
 
@@ -109,5 +135,18 @@ class ProductController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Produto restaurado.']);
 
         return to_route('products.edit', [$currentTenant, $product]);
+    }
+
+    private function productImageUrl(ProductImage $image): ?string
+    {
+        if ($image->status !== 'ready') {
+            return null;
+        }
+
+        $disk = Storage::disk('r2');
+
+        return filled(config('filesystems.disks.r2.url'))
+            ? $disk->url($image->path)
+            : $disk->temporaryUrl($image->path, now()->addMinutes(20));
     }
 }

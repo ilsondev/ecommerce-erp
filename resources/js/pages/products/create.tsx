@@ -4,13 +4,21 @@ import Heading from '@/components/heading';
 import ProductForm from '@/components/product-form';
 import { Button } from '@/components/ui/button';
 import { index } from '@/routes/products';
+import type { TenantPricingSettings } from '@/types';
+import type { DomainOption } from '@/types/products';
 
-export default function CreateProduct() {
+export default function CreateProduct({
+    categories,
+    pricingSettings,
+}: {
+    categories: DomainOption[];
+    pricingSettings: TenantPricingSettings;
+}) {
     const { currentTenant } = usePage().props;
     return (
         <>
             <Head title="Novo produto" />
-            <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
                 <Button variant="ghost" asChild className="w-fit">
                     <Link href={index(currentTenant?.slug)}>
                         <ArrowLeft /> Produtos
@@ -18,10 +26,13 @@ export default function CreateProduct() {
                 </Button>
                 <Heading
                     title="Novo produto"
-                    description="Cadastre seu produto. Depois, adicione imagens e registre o estoque inicial."
+                    description="Cadastre seu produto, simule a precificação para o Mercado Livre e depois monte a grade de cores/tamanhos, imagens e estoque."
                 />
                 <div className="rounded-xl border bg-card p-6">
-                    <ProductForm />
+                    <ProductForm
+                        categories={categories}
+                        pricingSettings={pricingSettings}
+                    />
                 </div>
             </div>
         </>

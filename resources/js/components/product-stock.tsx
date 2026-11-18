@@ -5,21 +5,24 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { store } from '@/routes/products/stock-movements';
-import type { StockMovement } from '@/types/products';
+import type { StockMovement, ProductVariant } from '@/types/products';
 
 export default function ProductStock({
     productId,
     quantity,
     movements,
+    variants,
     canManage,
 }: {
     productId: number;
     quantity: number;
     movements: StockMovement[];
+    variants: ProductVariant[];
     canManage: boolean;
 }) {
     const { currentTenant } = usePage().props;
     const form = useForm({
+        product_variant_id: '',
         quantity: '',
         reason: '',
         idempotency_key: crypto.randomUUID(),
@@ -63,6 +66,44 @@ export default function ProductStock({
                     onSubmit={submit}
                     className="grid gap-4 rounded-lg bg-muted/30 p-4 sm:grid-cols-[1fr_2fr]"
                 >
+                    {variants.length > 0 && (
+                        <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="stock-variant">Variação</Label>
+                            <select
+                                id="stock-variant"
+                                className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                                value={form.data.product_variant_id}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'product_variant_id',
+                                        event.target.value,
+                                    )
+                                }
+                                required
+                            >
+                                <option value="">
+                                    Selecione cor e tamanho
+                                </option>
+                                {variants
+                                    .filter((variant) => variant.is_active)
+                                    .map((variant) => (
+                                        <option
+                                            key={variant.id}
+                                            value={variant.id}
+                                        >
+                                            {[variant.color, variant.size]
+                                                .filter(Boolean)
+                                                .join(' / ')}{' '}
+                                            — {variant.sku} — saldo:{' '}
+                                            {variant.stock_quantity}
+                                        </option>
+                                    ))}
+                            </select>
+                            <InputError
+                                message={form.errors.product_variant_id}
+                            />
+                        </div>
+                    )}
                     <div className="space-y-2">
                         <Label htmlFor="quantity">Quantidade</Label>
                         <Input
@@ -132,10 +173,10 @@ export default function ProductStock({
                                     Motivo
                                 </th>
                                 <th className="py-3 pr-4 text-right font-medium">
-                                    Variação
+                                    Quantidade
                                 </th>
                                 <th className="py-3 text-right font-medium">
-                                    Saldo
+                                    Saldo total
                                 </th>
                             </tr>
                         </thead>
@@ -154,6 +195,13 @@ export default function ProductStock({
                                     </td>
                                     <td className="py-3 pr-4">
                                         {movement.reason}
+                                        {movement.variant && (
+                                            <p className="text-xs text-muted-foreground">
+                                                {movement.variant} · saldo da
+                                                variação:{' '}
+                                                {movement.variant_balance_after}
+                                            </p>
+                                        )}
                                     </td>
                                     <td
                                         className={`py-3 pr-4 text-right font-medium tabular-nums ${movement.quantity > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, Package } from 'lucide-react';
+import { BookOpen, FolderGit2, LayoutGrid, Package, Link2 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -15,6 +15,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as integrationsIndex } from '@/routes/integrations';
 import { index as productsIndex } from '@/routes/products';
 import type { NavItem } from '@/types';
 
@@ -37,10 +38,16 @@ export function AppSidebar() {
         },
     ];
 
+    mainNavItems.push({
+        title: 'Integrações',
+        href: integrationsIndex(page.props.currentTenant?.slug),
+        icon: Link2,
+    });
+
     const footerNavItems: NavItem[] = [
         {
             title: 'Repository',
-            href: 'https://github.com/laravel/react-starter-kit',
+            href: 'https://github.com/ilsondev/ecommerce-erp',
             icon: FolderGit2,
         },
         {

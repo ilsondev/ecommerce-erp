@@ -17,6 +17,14 @@ class SaveTenantRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255', new TenantName],
+            'tax_rate' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99.99'],
+            'ml_classic_fee_rate' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99.99'],
+            'ml_premium_fee_rate' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99.99'],
+            'ml_free_shipping_threshold' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'ml_fixed_fee_below_threshold' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'ml_free_shipping_cost' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'default_packaging_cost' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'default_target_margin' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99.99'],
         ];
     }
 }

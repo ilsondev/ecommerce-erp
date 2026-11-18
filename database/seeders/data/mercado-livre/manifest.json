@@ -1,0 +1,10 @@
+{
+    "schema_version": 1,
+    "marketplace": "mercado_livre",
+    "site": "MLB",
+    "source": "https://api.mercadolibre.com",
+    "complete": true,
+    "records": 12235,
+    "sha256": "8cdae31a51b05bf4d4f5ddf56a38dd8e511013897568d5ee4100d9bfc24d50a0",
+    "exported_at": "2026-11-03T13:25:42+00:00"
+}

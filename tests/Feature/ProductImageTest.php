@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Products\CreateProductImageUpload;
 use App\Enums\TenantRole;
 use App\Jobs\ClearProductImageUpload;
 use App\Jobs\DeleteProductImage;
@@ -13,10 +14,12 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config(['filesystems.disks.r2.key' => 'test-key', 'filesystems.disks.r2.secret' => 'test-secret', 'filesystems.disks.r2.bucket' => 'test-bucket', 'filesystems.disks.r2.endpoint' => 'https://r2.example.test']);
+    config(['filesystems.disks.r2.key' => 'test-key', 'filesystems.disks.r2.secret' => 'test-secret', 'filesystems.disks.r2.bucket' => 'test-bucket', 'filesystems.disks.r2.endpoint' => 'https://r2.example.test', 'filesystems.disks.r2.url' => null]);
 });
 
-test('image uploads get a tenant scoped signed R2 destination and delayed cleanup', function () {
+test('image uploads separate environments and keep files within the tenant and product', function (string $appEnvironment, string $storageEnvironment) {
+    $this->app->instance('env', $appEnvironment);
+    $this->withSession(['_token' => 'image-upload-test-token']);
     $this->freezeTime();
     $user = User::factory()->create();
     $product = Product::factory()->for($user->currentTenant)->create();
@@ -25,16 +28,25 @@ test('image uploads get a tenant scoped signed R2 destination and delayed cleanu
     Queue::fake([ClearProductImageUpload::class]);
 
     $response = $this->actingAs($user)->postJson(route('products.images.store', [$user->currentTenant, $product]), [
-        'name' => '../../produto.png', 'mime_type' => 'image/png', 'size' => 500,
+        'name' => '../../produto.png', 'mime_type' => 'image/png', 'size' => 500, '_token' => 'image-upload-test-token',
     ]);
 
     $image = ProductImage::query()->sole();
     $response->assertCreated()->assertJsonPath('id', $image->id)->assertJsonPath('headers.Content-Type', 'image/png');
-    expect($image->path)->toStartWith('tenants/'.$user->current_tenant_id.'/products/'.$product->id.'/')->not->toContain('..');
-    expect($image->upload_path)->toStartWith('uploads/tenants/');
+    $directory = $storageEnvironment.'/tenants/'.$user->current_tenant_id.'/products/'.$product->id;
+    expect($image->path)->toStartWith($directory.'/images/')->not->toContain('..');
+    expect($image->upload_path)->toStartWith($directory.'/uploads/');
     $disk->assertMissing($image->path);
     Queue::assertPushed(ClearProductImageUpload::class, fn ($job) => $job->imageId === $image->id && $job->uploadPath === $image->upload_path && $job->delay->equalTo(now()->addMinutes(10)));
-});
+})->with([
+    'local' => ['local', 'dev'],
+    'development' => ['development', 'dev'],
+    'dev' => ['dev', 'dev'],
+    'production' => ['production', 'prod'],
+    'prod' => ['prod', 'prod'],
+    'testing' => ['testing', 'testing'],
+    'staging' => ['staging', 'staging'],
+]);
 
 test('uploads fail with an actionable error until R2 is configured', function () {
     config(['filesystems.disks.r2.key' => null]);
@@ -239,4 +251,75 @@ test('pruning queues abandoned uploads and recovers stalled processing', functio
     $this->assertDatabaseHas('product_images', ['id' => $fresh->id, 'deleted_at' => null]);
     Queue::assertPushed(DeleteProductImage::class, fn ($job) => $job->imageId === $abandoned->id);
     Queue::assertPushed(ProcessProductImage::class, fn ($job) => $job->imageId === $stalled->id);
+});
+
+test('ready images use the configured CDN without changing their stored paths', function (string $path) {
+    config(['filesystems.disks.r2.url' => 'https://cdn.roxcommerce.com.br/']);
+    $user = User::factory()->create();
+    $product = Product::factory()->for($user->currentTenant)->create();
+    $image = ProductImage::factory()->for($product)->ready()->create(['path' => $path]);
+
+    $this->actingAs($user)->get(route('products.edit', [$user->currentTenant, $product]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('images.0.url', 'https://cdn.roxcommerce.com.br/'.$path));
+
+    $this->assertDatabaseHas('product_images', ['id' => $image->id, 'path' => $path]);
+})->with([
+    'development' => 'dev/tenants/1/products/1/images/photo.png',
+    'production' => 'prod/tenants/1/products/1/images/photo.png',
+    'legacy' => 'tenants/1/products/1/photo.png',
+]);
+
+test('pending images do not expose a CDN URL', function () {
+    config(['filesystems.disks.r2.url' => 'https://cdn.roxcommerce.com.br']);
+    $user = User::factory()->create();
+    $product = Product::factory()->for($user->currentTenant)->create();
+    ProductImage::factory()->for($product)->create();
+
+    $this->actingAs($user)->get(route('products.edit', [$user->currentTenant, $product]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('images.0.status', 'pending')->where('images.0.url', null));
+});
+
+test('upload signatures still use the S3 API when a CDN is configured', function () {
+    config(['filesystems.disks.r2.url' => 'https://cdn.roxcommerce.com.br']);
+    $this->app->instance('env', 'local');
+    $this->withSession(['_token' => 'image-upload-test-token']);
+    $user = User::factory()->create();
+    $product = Product::factory()->for($user->currentTenant)->create();
+    Queue::fake([ClearProductImageUpload::class]);
+
+    $response = $this->actingAs($user)->postJson(route('products.images.store', [$user->currentTenant, $product]), [
+        'name' => 'produto.png', 'mime_type' => 'image/png', 'size' => 500, '_token' => 'image-upload-test-token',
+    ])->assertCreated();
+
+    expect(parse_url($response->json('url'), PHP_URL_HOST))->toBe('r2.example.test');
+    expect($response->json('url'))->toContain('/test-bucket/dev/tenants/');
+    Queue::assertPushed(ClearProductImageUpload::class);
+});
+
+test('invalid environment paths cannot reserve uploads', function () {
+    $this->app->instance('env', '../prod');
+    $product = Product::factory()->create();
+
+    expect(fn () => app(CreateProductImageUpload::class)->handle($product, 'photo.png', 'image/png', 500))
+        ->toThrow(LogicException::class, 'APP_ENV deve ser um nome simples, sem caminhos, para organizar as imagens no R2.');
+
+    $this->assertDatabaseCount('product_images', 0);
+});
+
+test('image jobs keep the recorded environment even if the running environment changes', function () {
+    $disk = Storage::fake('r2');
+    $contents = UploadedFile::fake()->image('produto.png')->getContent();
+    $image = ProductImage::factory()->processing()->create([
+        'size' => strlen($contents),
+        'path' => 'dev/tenants/1/products/1/images/photo.png',
+        'upload_path' => 'dev/tenants/1/products/1/uploads/photo.png',
+    ]);
+    $disk->put($image->upload_path, $contents);
+    $this->app->instance('env', 'production');
+
+    (new ProcessProductImage($image->id))->handle();
+
+    $this->assertDatabaseHas('product_images', ['id' => $image->id, 'status' => 'ready', 'path' => 'dev/tenants/1/products/1/images/photo.png']);
+    $disk->assertExists('dev/tenants/1/products/1/images/photo.png');
+    $disk->assertMissing('prod/tenants/1/products/1/images/photo.png');
 });

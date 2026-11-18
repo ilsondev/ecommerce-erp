@@ -15,6 +15,7 @@ class StoreStockMovementRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'product_variant_id' => ['nullable', 'integer'],
             'quantity' => ['required', 'integer', 'between:-1000000,1000000', 'not_in:0'],
             'reason' => ['required', 'string', 'max:255'],
             'idempotency_key' => ['required', 'uuid'],

@@ -24,6 +24,14 @@ class TenantFactory extends Factory
             'name' => $name,
             'slug' => Str::slug($name),
             'is_personal' => false,
+            'tax_rate' => '4.00',
+            'ml_classic_fee_rate' => '12.00',
+            'ml_premium_fee_rate' => '17.00',
+            'ml_free_shipping_threshold' => '79.00',
+            'ml_fixed_fee_below_threshold' => '6.50',
+            'ml_free_shipping_cost' => '21.00',
+            'default_packaging_cost' => '1.50',
+            'default_target_margin' => '15.00',
         ];
     }
 

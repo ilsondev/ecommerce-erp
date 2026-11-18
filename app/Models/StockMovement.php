@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** @property-read User|null $user */
-#[Fillable(['user_id', 'quantity', 'balance_after', 'reason', 'idempotency_key'])]
+#[Fillable(['user_id', 'quantity', 'balance_after', 'reason', 'idempotency_key', 'product_variant_id', 'variant_balance_after'])]
 class StockMovement extends Model
 {
     /** @use HasFactory<StockMovementFactory> */
@@ -21,6 +21,12 @@ class StockMovement extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** @return BelongsTo<ProductVariant, $this> */
+    public function variant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -30,6 +36,6 @@ class StockMovement extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['quantity' => 'integer', 'balance_after' => 'integer'];
+        return ['quantity' => 'integer', 'balance_after' => 'integer', 'variant_balance_after' => 'integer'];
     }
 }

@@ -54,6 +54,7 @@ return [
             'region' => 'auto',
             'bucket' => env('R2_BUCKET'),
             'endpoint' => env('R2_ENDPOINT'),
+            'url' => env('R2_URL'),
             'use_path_style_endpoint' => true,
             'throw' => true,
             'http' => ['connect_timeout' => 3, 'timeout' => 8],

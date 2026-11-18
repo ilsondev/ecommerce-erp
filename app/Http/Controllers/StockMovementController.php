@@ -13,7 +13,7 @@ class StockMovementController extends Controller
 {
     public function store(StoreStockMovementRequest $request, Tenant $currentTenant, Product $product, RecordStockMovement $recordStockMovement): RedirectResponse
     {
-        $recordStockMovement->handle($product, $request->user(), $request->integer('quantity'), $request->validated('reason'), $request->validated('idempotency_key'));
+        $recordStockMovement->handle($product, $request->user(), $request->integer('quantity'), $request->validated('reason'), $request->validated('idempotency_key'), $request->filled('product_variant_id') ? $request->integer('product_variant_id') : null);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Estoque atualizado.']);
 

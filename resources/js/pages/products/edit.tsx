@@ -4,13 +4,26 @@ import Heading from '@/components/heading';
 import ProductForm from '@/components/product-form';
 import ProductImages from '@/components/product-images';
 import ProductStock from '@/components/product-stock';
+import ProductVariants from '@/components/product-variants';
 import { Button } from '@/components/ui/button';
 import { destroy, edit, index } from '@/routes/products';
-import type { Product, ProductImage, StockMovement } from '@/types/products';
+import type { TenantPricingSettings } from '@/types';
+import type {
+    Product,
+    ProductImage,
+    ProductVariant,
+    StockMovement,
+    DomainOption,
+} from '@/types/products';
 
 type Props = {
     product: Product;
+    pricingSettings: TenantPricingSettings;
     images: ProductImage[];
+    variants: ProductVariant[];
+    categories: DomainOption[];
+    colors: DomainOption[];
+    sizes: DomainOption[];
     movements: StockMovement[];
     canManage: boolean;
     imageStorageConfigured: boolean;
@@ -18,7 +31,12 @@ type Props = {
 
 export default function EditProduct({
     product,
+    pricingSettings,
     images,
+    variants,
+    categories,
+    colors,
+    sizes,
     movements,
     canManage,
     imageStorageConfigured,
@@ -54,10 +72,15 @@ export default function EditProduct({
                     title={product.name}
                     description={`SKU ${product.sku}`}
                 />
-                <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-                    <section className="space-y-5 rounded-xl border bg-card p-6">
+                <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+                    <section className="min-w-0 space-y-5 rounded-xl border bg-card p-6">
                         <h2 className="font-semibold">Dados do produto</h2>
-                        <ProductForm product={product} disabled={!canManage} />
+                        <ProductForm
+                            categories={categories}
+                            product={product}
+                            pricingSettings={pricingSettings}
+                            disabled={!canManage}
+                        />
                     </section>
                     <ProductImages
                         productId={product.id}
@@ -66,7 +89,16 @@ export default function EditProduct({
                         storageConfigured={imageStorageConfigured}
                     />
                 </div>
+                <ProductVariants
+                    key={variants.map((variant) => variant.id).join(',')}
+                    product={product}
+                    variants={variants}
+                    colors={colors}
+                    sizes={sizes}
+                    canManage={canManage}
+                />
                 <ProductStock
+                    variants={variants}
                     productId={product.id}
                     quantity={product.stock_quantity}
                     movements={movements}

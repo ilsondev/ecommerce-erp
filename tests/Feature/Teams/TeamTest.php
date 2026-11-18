@@ -107,6 +107,50 @@ test('tenants cannot be updated by members', function () {
     $response->assertForbidden();
 });
 
+test('tenant pricing settings have sensible defaults and can be updated by owners or admins', function () {
+    $user = User::factory()->create();
+    $tenant = $user->currentTenant;
+
+    $this->actingAs($user)
+        ->get(route('tenants.edit', $tenant))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('tenants/edit')
+            ->where('pricingSettings.tax_rate', '4.00')
+            ->where('pricingSettings.ml_classic_fee_rate', '12.00')
+            ->where('pricingSettings.ml_premium_fee_rate', '17.00')
+            ->where('pricingSettings.ml_free_shipping_threshold', '79.00')
+            ->where('pricingSettings.ml_fixed_fee_below_threshold', '6.50')
+            ->where('pricingSettings.ml_free_shipping_cost', '21.00')
+            ->where('pricingSettings.default_packaging_cost', '1.50')
+            ->where('pricingSettings.default_target_margin', '15.00')
+        );
+
+    $this->actingAs($user)
+        ->patch(route('tenants.update', $tenant), [
+            'name' => $tenant->name,
+            'tax_rate' => '6.00',
+            'ml_classic_fee_rate' => '11.50',
+            'ml_premium_fee_rate' => '16.50',
+            'ml_free_shipping_threshold' => '79.00',
+            'ml_fixed_fee_below_threshold' => '6.50',
+            'ml_free_shipping_cost' => '24.90',
+            'default_packaging_cost' => '2.50',
+            'default_target_margin' => '20.00',
+        ])
+        ->assertRedirect(route('tenants.edit', $tenant->fresh()));
+
+    $this->assertDatabaseHas('tenants', [
+        'id' => $tenant->id,
+        'tax_rate' => '6.00',
+        'ml_classic_fee_rate' => '11.50',
+        'ml_premium_fee_rate' => '16.50',
+        'ml_free_shipping_cost' => '24.90',
+        'default_packaging_cost' => '2.50',
+        'default_target_margin' => '20.00',
+    ]);
+});
+
 test('tenants can be deleted by owners', function () {
     $user = User::factory()->create();
     $tenant = Tenant::factory()->create();

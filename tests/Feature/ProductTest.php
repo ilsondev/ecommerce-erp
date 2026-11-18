@@ -75,7 +75,11 @@ test('invalid product values are rejected without saving', function (string $fie
 })->with([
     'negative price' => ['price', '-1', 'O preço não pode ser negativo.'],
     'fractional cent' => ['price', '1.999', 'Use no máximo duas casas decimais no preço.'],
-    'invalid barcode' => ['barcode', 'abcdefgh', 'Informe um código de barras com 8 a 14 dígitos.'],
+    'negative cost price' => ['cost_price', '-5', 'O preço de custo não pode ser negativo.'],
+    'fractional cost price' => ['cost_price', '10.999', 'Use no máximo duas casas decimais no preço de custo.'],
+    'negative shipping cost' => ['shipping_cost', '-1', 'O custo de frete não pode ser negativo.'],
+    'negative packaging cost' => ['packaging_cost', '-0.50', 'O custo de embalagem não pode ser negativo.'],
+    'invalid barcode' => ['barcode', 'abcdefgh', 'Informe um EAN/GTIN com 8, 12, 13 ou 14 dígitos e dígito verificador correto.'],
 ]);
 
 test('a SKU is reserved within its tenant even after archiving', function () {
@@ -142,4 +146,87 @@ test('searching respects the tenant boundary for both name and SKU', function ()
 
     $this->actingAs($user)->get(route('products.index', [$user->currentTenant, 'search' => 'SEGREDO']))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
+});
+
+test('products can store and update cost price, custom shipping cost, and custom packaging cost', function () {
+    $user = User::factory()->create();
+    $tenant = $user->currentTenant;
+
+    $this->actingAs($user)->post(route('products.store', $tenant), [
+        'sku' => 'PROD-ML-01',
+        'name' => 'Tênis Corrida',
+        'price' => '129.90',
+        'cost_price' => '45.00',
+        'shipping_cost' => '23.50',
+        'packaging_cost' => '2.20',
+    ])->assertRedirect();
+
+    $product = Product::query()->sole();
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product->id,
+        'tenant_id' => $tenant->id,
+        'price' => '129.90',
+        'cost_price' => '45.00',
+        'shipping_cost' => '23.50',
+        'packaging_cost' => '2.20',
+    ]);
+
+    $this->actingAs($user)->patch(route('products.update', [$tenant, $product]), [
+        'sku' => 'PROD-ML-01',
+        'name' => 'Tênis Corrida Pro',
+        'price' => '149.90',
+        'cost_price' => '52.00',
+        'shipping_cost' => '25.00',
+        'packaging_cost' => '3.00',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product->id,
+        'price' => '149.90',
+        'cost_price' => '52.00',
+        'shipping_cost' => '25.00',
+        'packaging_cost' => '3.00',
+    ]);
+});
+
+test('product create and edit pages share the tenant pricing settings', function () {
+    $user = User::factory()->create();
+    $tenant = $user->currentTenant;
+    $tenant->update([
+        'tax_rate' => '6.50',
+        'ml_classic_fee_rate' => '11.50',
+        'ml_premium_fee_rate' => '16.50',
+        'ml_free_shipping_threshold' => '79.00',
+        'ml_fixed_fee_below_threshold' => '6.00',
+        'ml_free_shipping_cost' => '22.90',
+        'default_packaging_cost' => '2.00',
+        'default_target_margin' => '18.00',
+    ]);
+    $product = Product::factory()->for($tenant)->create([
+        'cost_price' => '40.00',
+        'shipping_cost' => '24.00',
+        'packaging_cost' => '2.50',
+    ]);
+
+    $this->actingAs($user)->get(route('products.create', $tenant))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('products/create')
+            ->where('pricingSettings.tax_rate', '6.50')
+            ->where('pricingSettings.ml_classic_fee_rate', '11.50')
+            ->where('pricingSettings.ml_premium_fee_rate', '16.50')
+            ->where('pricingSettings.default_target_margin', '18.00')
+        );
+
+    $this->actingAs($user)->get(route('products.edit', [$tenant, $product]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('products/edit')
+            ->where('product.cost_price', '40.00')
+            ->where('product.shipping_cost', '24.00')
+            ->where('product.packaging_cost', '2.50')
+            ->where('pricingSettings.tax_rate', '6.50')
+            ->where('pricingSettings.ml_free_shipping_cost', '22.90')
+        );
 });

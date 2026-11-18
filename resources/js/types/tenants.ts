@@ -55,3 +55,14 @@ export type RoleOption = {
     value: TenantRole;
     label: string;
 };
+
+export type TenantPricingSettings = {
+    tax_rate: string;
+    ml_classic_fee_rate: string;
+    ml_premium_fee_rate: string;
+    ml_free_shipping_threshold: string;
+    ml_fixed_fee_below_threshold: string;
+    ml_free_shipping_cost: string;
+    default_packaging_cost: string;
+    default_target_margin: string;
+};
